@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const logger = require("../backend/logger");
 
 async function connectDatabase() {
   const uri = process.env.MONGODB_URI;
@@ -6,7 +7,7 @@ async function connectDatabase() {
     throw new Error("La variable MONGODB_URI doit être définie dans .env.");
   }
   await mongoose.connect(uri);
-  console.log("Connexion à MongoDB établie.");
+  logger.info("Connexion à MongoDB établie.");
 }
 
 module.exports = connectDatabase;

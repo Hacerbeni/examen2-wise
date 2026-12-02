@@ -4,6 +4,7 @@ const mongoose = require("mongoose");
 const connectDatabase = require("./connect");
 const Artisan = require("./models/Artisan");
 const Avis = require("./models/Avis");
+const logger = require("../backend/logger");
 
 const artisans = [
   ["Moussa Ouédraogo", "Plombier", "Koudougou", 12, "70 00 00 00", "Spécialiste des fuites et installations sanitaires."],
@@ -58,12 +59,15 @@ async function seed() {
       commentaire,
     })),
   );
-  console.log("Base MongoDB initialisée avec 15 artisans et 6 avis.");
+  logger.info("Base MongoDB initialisée avec 15 artisans et 6 avis.");
 }
 
 seed()
   .catch((error) => {
-    console.error("Échec de l'initialisation MongoDB.", error);
+    logger.error("Échec de l'initialisation MongoDB.", {
+      message: error.message,
+      stack: error.stack,
+    });
     process.exitCode = 1;
   })
   .finally(async () => {

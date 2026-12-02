@@ -1,6 +1,15 @@
 const API = "/api";
 let jetonAdmin = "";
 
+if (typeof io !== "undefined") {
+  const socket = io();
+  socket.on("donnees-modifiees", () => {
+    if (jetonAdmin) {
+      chargerAdmin().catch((erreur) => afficherErreur(erreur.message));
+    }
+  });
+}
+
 function entetesAdmin(json = false) {
   const entetes = {
     Authorization: `Bearer ${jetonAdmin}`,

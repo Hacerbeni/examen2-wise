@@ -9,6 +9,16 @@ let metierActif = "";
 let modeDonnees = location.protocol === "file:" ? "local" : "api";
 let avisLocaux;
 
+if (modeDonnees === "api" && typeof io !== "undefined") {
+  const socket = io();
+  socket.on("donnees-modifiees", () => {
+    chargerArtisans(inputRecherche.value, metierActif).catch((erreur) => {
+      messageMode.textContent = erreur.message;
+      messageMode.classList.remove("cache");
+    });
+  });
+}
+
 const variantesMetier = new Map([
   ["menuisier", "menuiserie"],
   ["menuisiere", "menuiserie"],

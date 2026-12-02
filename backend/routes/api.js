@@ -227,6 +227,10 @@ function estIdValide(id) {
   return mongoose.isValidObjectId(id);
 }
 
+function diffuserModification(req, type, payload = {}) {
+  req.app.get("io")?.emit("donnees-modifiees", { type, ...payload });
+}
+
 router.get("/artisans", async (req, res) => {
   const artisans = await Artisan.find().lean();
   const toutesLesClesMetier = new Map();
@@ -332,11 +336,20 @@ router.post("/avis", validerCorps(avisSchema), async (req, res) => {
   if (!(await Artisan.exists({ _id: artisan_id }))) {
     return res.status(404).json({ erreur: "Artisan introuvable." });
   }
-  await Avis.create({
+  const avis = await Avis.create({
     artisan_id,
     auteur,
     note,
     commentaire: commentaire || null,
+  });
+  diffuserModification(req, "avis-cree", {
+    avis: {
+      id: avis._id.toString(),
+      artisan_id: avis.artisan_id.toString(),
+      auteur: avis.auteur,
+      note: avis.note,
+      commentaire: avis.commentaire,
+    },
   });
   res.status(201).json({ message: "Avis ajouté avec succès" });
 });
@@ -347,6 +360,9 @@ router.post(
   validerCorps(artisanSchema),
   async (req, res) => {
     const artisan = await Artisan.create(req.body);
+    diffuserModification(req, "artisan-cree", {
+      artisanId: artisan._id.toString(),
+    });
     res
       .status(201)
       .json(serialiserArtisan(artisan, normaliserMetier(artisan.metier)));
@@ -367,6 +383,9 @@ router.put(
       runValidators: true,
     });
     if (!artisan) return res.status(404).json({ erreur: "Artisan introuvable" });
+    diffuserModification(req, "artisan-modifie", {
+      artisanId: artisan._id.toString(),
+    });
     res.json({ message: "Artisan modifié" });
   },
 );
@@ -379,12 +398,14 @@ router.delete("/artisans/:id", verifierAdmin, async (req, res) => {
   if (!artisan) return res.status(404).json({ erreur: "Artisan introuvable" });
   await Avis.deleteMany({ artisan_id: artisan._id });
   await artisan.deleteOne();
+  diffuserModification(req, "artisan-supprime", { artisanId: req.params.id });
   res.status(204).end();
 });
 
 router.delete("/avis/:id", verifierAdmin, async (req, res) => {
   if (estIdValide(req.params.id)) {
     await Avis.deleteOne({ _id: req.params.id });
+    diffuserModification(req, "avis-supprime", { avisId: req.params.id });
   }
   res.status(204).end();
 });

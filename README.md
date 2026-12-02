@@ -40,6 +40,10 @@ interface d'administration permet de gérer les artisans et de modérer les avis
 - **HTML, CSS et JavaScript** composent l'interface du visiteur et le tableau
   de bord d'administration.
 - **dotenv** charge les paramètres d'administration depuis un fichier `.env`.
+- **Winston** centralise les informations de démarrage, les requêtes HTTP et les
+  erreurs dans la console et des fichiers de journaux.
+- **Socket.IO** met à jour en temps réel les fiches et les avis ouverts dans
+  les pages visiteur et administrateur.
 - **bcrypt** hache le mot de passe administrateur et **jsonwebtoken** fournit
   des jetons de session à durée limitée.
 
@@ -64,11 +68,13 @@ le serveur et son authentification.
 ├── backend/
 │   ├── routes/
 │   │   └── api.js          # Routes de l'API Express
-│   └── server.js           # Serveur HTTP et fichiers frontend
+│   ├── logger.js           # Configuration du journal Winston
+│   └── server.js           # Serveur HTTP, requêtes et erreurs
 ├── database/
 │   ├── models/             # Modèles Mongoose Artisan et Avis
 │   ├── connect.js          # Connexion MongoDB
 │   └── seed.js             # Données de démonstration non destructives
+├── logs/                   # Journaux générés automatiquement
 ├── postman/                # Ressources de configuration Postman
 ├── .env.example            # Noms des paramètres attendus
 ├── package.json            # Dépendances et commandes npm
@@ -120,6 +126,7 @@ ADMIN_USERNAME=mon_identifiant
 ADMIN_PASSWORD_HASH=hash_bcrypt_genere
 JWT_SECRET=secret_aleatoire_genere
 MONGODB_URI=mongodb://127.0.0.1:27017/annuaire
+LOG_LEVEL=info
 ```
 
 L'authentification administrateur reste désactivée si l'identifiant, le hash
@@ -237,6 +244,56 @@ Les corps des requêtes de connexion administrateur, de création et de
 modification d'artisan, ainsi que de dépôt d'avis, sont validés côté serveur
 avec Zod avant d'être transmis à Mongoose. Mongoose conserve ses propres
 validations comme protection complémentaire au niveau du modèle.
+
+### Journalisation avec Winston
+
+La configuration Winston se trouve dans `backend/logger.js`. Elle envoie les
+informations dans la console et dans le dossier `logs/`, qui est créé
+automatiquement au démarrage :
+
+- `logs/combined.log` contient les événements enregistrés au niveau configuré
+  ou à un niveau plus grave.
+- `logs/error.log` contient uniquement les erreurs.
+- `LOG_LEVEL` permet de choisir le niveau minimum. Les valeurs courantes sont
+  `debug`, `info`, `warn` et `error`.
+
+Le serveur journalise notamment :
+
+- l'établissement de la connexion MongoDB;
+- l'adresse utilisée au démarrage;
+- chaque requête HTTP avec sa méthode, son URL, son code de réponse et sa
+  durée;
+- les erreurs internes avec leur message et leur pile d'exécution;
+- les erreurs empêchant le démarrage du serveur.
+
+Les fichiers du dossier `logs/` sont ignorés par Git afin d'éviter de versionner
+des données temporaires ou potentiellement sensibles.
+
+Les journaux console suivent une présentation lisible sur une ligne :
+
+```text
+2026-12-01T12:20:00.000Z | INFO  | Requête HTTP terminée | method=POST url=/api/avis status=201 dureeMs=18.42
+2026-12-01T12:20:01.000Z | WARN  | Requête HTTP terminée | method=GET url=/api/artisans/abc status=404 dureeMs=2.10
+2026-12-01T12:20:02.000Z | ERROR | Impossible de démarrer sans connexion à MongoDB.
+```
+
+Le niveau `INFO` couvre les événements normaux, `WARN` les réponses HTTP 4xx
+et `ERROR` les erreurs internes ou les échecs de démarrage.
+
+### Communication temps réel avec Socket.IO
+
+Socket.IO utilise le même serveur HTTP que l'API Express, sur le port `9000`.
+Le navigateur charge le client depuis `/socket.io/socket.io.js`, puis écoute
+l'événement unique `donnees-modifiees`.
+
+Le serveur émet cet événement après :
+
+- la création, la modification ou la suppression d'un artisan;
+- la création ou la suppression d'un avis.
+
+Les pages publique et administration rechargent alors les données concernées
+sans avoir à actualiser manuellement le navigateur. En cas de perte de
+connexion Socket.IO, les fonctionnalités HTTP REST restent disponibles.
 
 - Un artisan doit avoir un nom, un métier et une ville non vides. L'expérience
   est un entier positif ou nul (0 par défaut); les champs téléphone et
