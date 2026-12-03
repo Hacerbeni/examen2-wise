@@ -245,6 +245,26 @@ modification d'artisan, ainsi que de dépôt d'avis, sont validés côté serveu
 avec Zod avant d'être transmis à Mongoose. Mongoose conserve ses propres
 validations comme protection complémentaire au niveau du modèle.
 
+- Un artisan doit avoir un nom, un métier et une ville non vides. L'expérience
+  est un entier positif ou nul (0 par défaut); les champs téléphone et
+  description sont facultatifs.
+- Un avis doit référencer un identifiant MongoDB valide, avoir un auteur non
+  vide et une note entière de 1 à 5. Le commentaire est facultatif.
+- Une requête invalide reçoit le statut HTTP `400` et un objet JSON avec une
+  erreur générale et les détails par champ, par exemple :
+
+```json
+{
+  "erreur": "Données invalides.",
+  "details": [
+    {
+      "champ": "note",
+      "message": "La note maximale est 5."
+    }
+  ]
+}
+```
+
 ### Journalisation avec Winston
 
 La configuration Winston se trouve dans `backend/logger.js`. Elle envoie les
@@ -295,25 +315,65 @@ Les pages publique et administration rechargent alors les données concernées
 sans avoir à actualiser manuellement le navigateur. En cas de perte de
 connexion Socket.IO, les fonctionnalités HTTP REST restent disponibles.
 
-- Un artisan doit avoir un nom, un métier et une ville non vides. L'expérience
-  est un entier positif ou nul (0 par défaut); les champs téléphone et
-  description sont facultatifs.
-- Un avis doit référencer un identifiant MongoDB valide, avoir un auteur non
-  vide et une note entière de 1 à 5. Le commentaire est facultatif.
-- Une requête invalide reçoit le statut HTTP `400` et un objet JSON avec une
-  erreur générale et les détails par champ, par exemple :
+### Vérifications manuelles de Zod, Winston et Socket.IO
+
+Ces vérifications utilisent le serveur réel. Démarrer MongoDB, configurer
+`.env`, puis lancer `npm run dev`. Les requêtes HTTP peuvent être exécutées
+avec Postman ou `curl.exe` dans PowerShell.
+
+#### Vérifier la validation Zod
+
+Envoyer un avis invalide à `POST http://localhost:9000/api/avis` avec
+`Content-Type: application/json` :
 
 ```json
 {
-  "erreur": "Données invalides.",
-  "details": [
-    {
-      "champ": "note",
-      "message": "La note maximale est 5."
-    }
-  ]
+  "artisan_id": "id-invalide",
+  "auteur": "",
+  "note": 6
 }
 ```
+
+Le résultat attendu est `400` avec `erreur: "Données invalides."` et une entrée
+dans `details` pour chaque champ invalide. Cette vérification ne crée pas
+d'avis. Pour vérifier le chemin valide, récupérer un vrai `id` avec
+`GET /api/artisans`, puis envoyer un avis avec cet identifiant, un auteur non
+vide et une note entière entre 1 et 5; la réponse attendue est `201`.
+
+La validation des artisans peut être vérifiée de la même façon sur
+`POST /api/artisans`, après connexion à `POST /api/admin/session` et ajout de
+`Authorization: Bearer <jeton>` à la requête. Un champ obligatoire vide ou une
+expérience négative doit produire `400` et des détails Zod, sans créer la fiche.
+
+#### Vérifier les journaux Winston
+
+Avec `LOG_LEVEL=info` dans `.env`, redémarrer le serveur et envoyer une requête
+HTTP, par exemple `GET http://localhost:9000/api/artisans`. Vérifier :
+
+- la ligne de la requête (méthode, URL, statut et durée) dans le terminal et
+  dans `logs/combined.log`;
+- la création automatique de `logs/combined.log`;
+- que `logs/error.log` ne reçoit que les événements de niveau `error` (ce
+  fichier est créé lorsqu'un tel événement est journalisé).
+
+`LOG_LEVEL=debug` permet d'abaisser le seuil global si des appels de niveau
+`debug` sont ajoutés. Le serveur doit être redémarré après une modification de
+`.env`. Les journaux sont locaux et ignorés par Git.
+
+#### Vérifier les mises à jour Socket.IO
+
+Ouvrir l'annuaire public et le tableau de bord dans deux onglets du navigateur,
+puis se connecter au tableau de bord. Créer, modifier ou supprimer une fiche
+depuis l'administration : l'annuaire doit se mettre à jour sans rechargement
+manuel. Déposer ensuite un avis depuis la page publique : les pages connectées
+doivent également recharger leurs données. Le tableau de bord ne recharge ses
+données que lorsqu'une session administrateur est active.
+
+Le serveur diffuse `donnees-modifiees` après les opérations réussies sur les
+artisans et les avis. Les clients utilisent cet événement comme signal pour
+recharger l'API; ils ne dépendent donc pas du contenu de la notification pour
+afficher les données. Si Socket.IO est indisponible, les requêtes HTTP restent
+utilisables, mais la mise à jour automatique n'a pas lieu.
 
 ## Modèle de données
 
