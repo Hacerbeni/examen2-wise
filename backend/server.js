@@ -3,8 +3,10 @@ const path = require("node:path");
 const dotenv = require("dotenv");
 const http = require("node:http");
 const { Server } = require("socket.io");
+const swaggerUi = require("swagger-ui-express");
 const connectDatabase = require("../database/connect");
 const apiRoutes = require("./routes/api");
+const openApiSpec = require("./openapi");
 const logger = require("./logger");
 
 dotenv.config({ path: path.join(__dirname, "..", ".env") });
@@ -33,6 +35,17 @@ app.use((req, res, next) => {
   });
   next();
 });
+app.get("/api-docs.json", (req, res) => {
+  res.json(openApiSpec);
+});
+app.use(
+  "/api-docs",
+  swaggerUi.serve,
+  swaggerUi.setup(openApiSpec, {
+    customSiteTitle: "Documentation API - Annuaire des artisans",
+    explorer: true,
+  }),
+);
 app.use("/api", apiRoutes);
 app.use(express.static(path.join(__dirname, "..", "frontend")));
 app.get("/", (req, res) => {

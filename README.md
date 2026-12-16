@@ -68,6 +68,7 @@ le serveur et son authentification.
 ├── backend/
 │   ├── routes/
 │   │   └── api.js          # Routes de l'API Express
+│   ├── openapi.js          # Spécification OpenAPI de l'API
 │   ├── logger.js           # Configuration du journal Winston
 │   └── server.js           # Serveur HTTP, requêtes et erreurs
 ├── database/
@@ -169,8 +170,32 @@ L'application est disponible à l'adresse suivante :
 
 - Annuaire public : <http://localhost:9000/>
 - Tableau de bord : <http://localhost:9000/admin.html>
+- Documentation interactive de l'API : <http://localhost:9000/api-docs>
+- Spécification OpenAPI au format JSON : <http://localhost:9000/api-docs.json>
 
 Le serveur utilise le port `9000`.
+
+### Utiliser Swagger UI
+
+Swagger UI présente les routes HTTP, leurs paramètres, les formats JSON attendus
+et leurs réponses. Depuis la page `/api-docs`, ouvrir une route et cliquer sur
+**Try it out**, compléter les champs ou le corps JSON, puis cliquer sur
+**Execute**. L'interface affiche la requête envoyée et la réponse du serveur.
+
+Pour tester les routes d'administration :
+
+1. Exécuter `POST /api/admin/session` avec `nom` et `motDePasse`. Ces valeurs
+   sont celles configurées dans `.env` (`ADMIN_USERNAME` et le mot de passe
+   correspondant à `ADMIN_PASSWORD_HASH`).
+2. Copier la valeur `token` renvoyée.
+3. Cliquer sur **Authorize**, coller le jeton JWT et valider. Swagger UI ajoute
+   automatiquement le préfixe `Bearer` pour les routes protégées.
+4. Utiliser les opérations d'administration. Le jeton expire après 30 minutes ;
+   il faut alors se reconnecter et autoriser à nouveau Swagger UI.
+
+Swagger UI n'est accessible que lorsque le serveur est démarré. Les essais
+effectués sur l'API modifient réellement la base MongoDB : notamment, les
+opérations de création et de suppression ne sont pas simulées.
 
 ### Ouvrir le frontend sans serveur
 
@@ -201,6 +226,11 @@ administrateur se fait en envoyant `nom` et `motDePasse` à
 renvoie un jeton JWT valable 30 minutes. Les routes d'administration exigent
 ensuite `Authorization: Bearer <jeton>`. Le navigateur conserve ce jeton
 uniquement en mémoire et demande un nouveau login après rechargement de page.
+
+La référence complète des opérations, paramètres, corps JSON et réponses se
+trouve dans Swagger UI à `/api-docs`; le document OpenAPI brut est disponible à
+`/api-docs.json`. Les explications pour essayer les requêtes depuis Swagger UI
+sont dans la section [Utiliser Swagger UI](#utiliser-swagger-ui).
 
 | Méthode | Route | Accès | Description |
 | --- | --- | --- | --- |
